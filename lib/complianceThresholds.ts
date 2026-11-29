@@ -38,14 +38,14 @@ export const THRESHOLDS = {
 const VERDICT_LABELS: Record<ComplianceVerdict, string> = {
   conforme: "Conforme",
   non_conforme: "Non conforme",
-  na: "N/A",
+  na: "Non évalué",
 };
 
 /** Libellés FR des seuils par régime — SOURCE UNIQUE (UI + exports PDF). */
 export const REQUIREMENT_LABELS: Record<Regime, string> = {
   fdo: "≥ 3 séances et ≥ 12 h / 12 mois",
   club: "≥ 3 tirs contrôlés / 12 mois",
-  pia207: "Compteurs indicatifs (pas de seuil V1)",
+  pia207: "Compteurs indicatifs, sans seuil évalué",
 };
 
 export function evaluateCompliance(input: ComplianceInput): ComplianceResult {

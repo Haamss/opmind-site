@@ -942,7 +942,7 @@ function TopHeader({ onSignOut }: { onSignOut: () => void }) {
           color: INK_DIM,
         }}
       >
-        <span style={{ color: INK_FAINT }}>Dashboard</span>
+        <span style={{ color: INK_FAINT }}>Tableau de bord</span>
         <span style={{ margin: "0 8px", color: INK_FAINT }}>/</span>
         <span style={{ color: INK_FAINT }}>Compte</span>
         <span style={{ margin: "0 8px", color: INK_FAINT }}>/</span>

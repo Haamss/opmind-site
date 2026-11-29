@@ -193,7 +193,7 @@ function CarnetDetail() {
     <div className={`${styles.page} px-6 py-8 md:px-10 md:py-10`}>
       <Breadcrumb
         items={[
-          { label: "Dashboard", href: "/dashboard" },
+          { label: "Tableau de bord", href: "/dashboard" },
           { label: "Mes Tireurs", href: "/dashboard/mes-tireurs" },
           { label: shooter?.name ?? "…", href: `/dashboard/shooter?id=${id}` },
           { label: "Carnet" },
@@ -393,7 +393,9 @@ function ComplianceStrip({
             </div>
             <span className={styles["kpi-v"]} style={{ fontSize: 34 }}>
               {sessions}
-              <span className={styles.unit}> séances</span>
+              <span className={styles.unit}>
+                {sessions > 1 ? " séances" : " séance"}
+              </span>
             </span>
             <span className={styles["kpi-sub"]}>
               {fmtHours(minutes)} · {rounds} cartouches · {result.requirement}

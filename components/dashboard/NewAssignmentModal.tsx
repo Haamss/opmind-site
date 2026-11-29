@@ -91,7 +91,11 @@ export function NewAssignmentModal({ shooterId, onClose, onCreated }: Props) {
         type,
         title: title.trim(),
         description: description.trim() || null,
-        deadline: deadline ? new Date(deadline).toISOString() : null,
+        // Fin du jour choisi, heure locale (comme l'app) : « 2026-12-05 »
+        // seul serait lu en minuit UTC, soit 1 h du matin à Paris.
+        deadline: deadline
+          ? new Date(`${deadline}T23:59:00`).toISOString()
+          : null,
         status: "pending",
       };
       if (type === "module") {

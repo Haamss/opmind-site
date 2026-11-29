@@ -572,6 +572,15 @@ export default function MesTireursPage() {
               ))}
             </div>
           )}
+          {/* Ajout hors grille : sinon aucun bouton sans tireur ni en vue liste. */}
+          {!loading && (filtered.length === 0 || view === "list") && (
+            <div style={{ marginTop: 16 }}>
+              <InvitePlaceholder
+                plan={plan}
+                onAdd={() => setAddOpen(true)}
+              />
+            </div>
+          )}
         </div>
 
         {/* Right panels */}

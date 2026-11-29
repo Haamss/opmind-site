@@ -3029,20 +3029,21 @@ function hideBanner() {
 function showBanner(message, type, duration, actions) {
   if (bannerTimeout) { clearTimeout(bannerTimeout); bannerTimeout = null; }
   ioBanner.className = 'io-banner show' + (type ? ' ' + type : '');
-  let html = `<span>${message}</span>`;
+  // textContent only: the message can contain the stage name, which comes from a shared URL.
+  ioBanner.textContent = '';
+  const span = document.createElement('span');
+  span.textContent = message;
+  ioBanner.appendChild(span);
   if (actions && actions.length) {
-    actions.forEach((a, i) => {
-      html += `<button data-action-i="${i}"${a.primary ? ' class="primary"' : ''}>${a.label}</button>`;
-    });
-  }
-  ioBanner.innerHTML = html;
-  if (actions && actions.length) {
-    ioBanner.querySelectorAll('button').forEach(btn => {
-      const i = parseInt(btn.dataset.actionI, 10);
+    actions.forEach((a) => {
+      const btn = document.createElement('button');
+      if (a.primary) btn.className = 'primary';
+      btn.textContent = a.label;
       btn.addEventListener('click', () => {
-        actions[i].onClick();
+        a.onClick();
         hideBanner();
       });
+      ioBanner.appendChild(btn);
     });
   } else if (duration > 0) {
     bannerTimeout = setTimeout(hideBanner, duration);

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Bibliotheques tierces copiees telles quelles (faille 7).
+    "public/vendor/**",
   ]),
 ]);
 

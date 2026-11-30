@@ -1,0 +1,83 @@
+/* Carnet réglementaire — registre en chronologie + panneau de validation.
+   Charte du 30/11 : coins arrondis 4 à 10 px, blocs détachés par un gris très
+   sombre (#111) plutôt que par une bordure, #7A0000 seulement en fond.
+   Le reset global force border-radius: 0 !important : chaque arrondi d'ici le
+   reprend en !important (une classe passe devant le sélecteur universel).
+   Les tokens (--ink, --dim…) viennent de .page (dashboard.module.css). */
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 40px; align-items: start; }
+.main { min-width: 0; }
+.side { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 16px; }
+.inline-only { display: none; }
+
+/* ── Cadrans de conformité ── */
+.dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 36px; }
+.dial { background: #111; border-radius: 10px !important; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.dial-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink); }
+.dial-body { display: flex; align-items: center; gap: 18px; }
+.ring { width: 88px; height: 88px; border-radius: 50% !important; display: grid; place-items: center; flex-shrink: 0; }
+.ring.na { background: repeating-conic-gradient(var(--surface-3) 0 6deg, transparent 6deg 12deg); }
+.ring-core { width: 70px; height: 70px; border-radius: 50% !important; background: #111; display: grid; place-items: center; font-family: var(--display); font-weight: 500; font-size: 26px; color: var(--ink); letter-spacing: -0.01em; }
+.dial-verdict { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; }
+.dial-main { margin-top: 6px; font-size: 15px; color: var(--ink); }
+.dial-sub { margin-top: 4px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); line-height: 1.5; }
+
+/* ── Registre ── */
+.reg-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.reg-title { font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); }
+.reg-title strong { color: var(--ink); font-weight: 500; }
+.btn-add { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; background: #7A0000; border: none; border-radius: 8px !important; color: #fff; font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; cursor: pointer; }
+.btn-add:hover { background: #8f0000; }
+
+.timeline { position: relative; display: flex; flex-direction: column; gap: 4px; padding-left: 14px; }
+.timeline::before { content: ''; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 1px; background: var(--line-2); }
+.event { position: relative; display: block; width: 100%; text-align: left; background: transparent; border: none; border-radius: 8px !important; padding: 12px 14px 12px 18px; color: var(--ink); cursor: pointer; font: inherit; }
+.event:hover { background: #111; }
+.event:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.event.selected { background: #111; box-shadow: inset 3px 0 0 var(--sel, var(--ink)); }
+.dot { position: absolute; left: -14px; top: 17px; width: 9px; height: 9px; border-radius: 50% !important; background: var(--c); }
+.dot.hollow { background: transparent; box-shadow: inset 0 0 0 1px var(--c); }
+.ev-title { font-size: 15px; line-height: 1.35; }
+.ev-meta { margin-top: 5px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); line-height: 1.6; }
+.ev-status { color: var(--c); }
+.ev-ack { margin-top: 4px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
+
+/* ── Panneau de validation ── */
+.panel { background: #111; border-radius: 10px !important; padding: 22px; }
+.inline-only .panel { margin: 6px 0 14px; }
+.eyebrow { font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); }
+.eyebrow strong { color: var(--amber); font-weight: 600; }
+.panel-title { margin-top: 10px; font-family: var(--display); font-weight: 500; font-size: 30px; line-height: 1.05; text-transform: uppercase; letter-spacing: -0.01em; color: var(--ink); }
+.kv { display: grid; grid-template-columns: 104px minmax(0, 1fr); row-gap: 10px; column-gap: 12px; margin: 18px 0; font-size: 14px; color: var(--ink); }
+.kv dt { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); padding-top: 3px; }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.tag { display: inline-block; padding: 3px 8px; border-radius: 4px !important; background: var(--surface-2); font-family: var(--mono); font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--c, var(--ink)); }
+.notice { border-radius: 8px !important; padding: 12px 14px; margin-bottom: 14px; font-family: var(--mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.04em; background: var(--surface-2); color: var(--dim); }
+.notice strong { color: var(--ink); font-weight: 500; }
+.notice.contested { background: rgba(232, 74, 58, 0.12); color: var(--ink); }
+.notice .label { display: block; margin-bottom: 4px; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; }
+.note { width: 100%; min-height: 76px; resize: vertical; background: var(--bg); border: none; border-radius: 8px !important; color: var(--ink); padding: 10px 12px; font-family: var(--mono); font-size: 12px; outline: none; }
+.note:focus { box-shadow: inset 0 0 0 1px var(--line-3); }
+.sign { margin-top: 12px; font-family: var(--mono); font-size: 11px; line-height: 1.6; color: var(--dim); letter-spacing: 0.04em; }
+.btn-validate, .btn-reject, .btn-export { display: block; width: 100%; min-height: 44px; margin-top: 10px; padding: 12px; border-radius: 8px !important; font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: #fff; cursor: pointer; text-align: center; }
+.btn-validate { background: #7A0000; border: none; margin-top: 14px; }
+.btn-validate:hover:not(:disabled) { background: #8f0000; }
+.btn-reject, .btn-export { background: transparent; border: 1px solid var(--line-2); }
+.btn-reject:hover:not(:disabled), .btn-export:hover { border-color: var(--ink); }
+.btn-validate:disabled, .btn-reject:disabled { opacity: 0.5; cursor: default; }
+.export-note { margin-top: 10px; font-family: var(--mono); font-size: 10px; line-height: 1.6; letter-spacing: 0.04em; color: var(--dim); }
+
+/* Sous 1200 px : une seule colonne ; le panneau passe sous la séance
+   sélectionnée, l'export sous le registre. */
+@media (max-width: 1200px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .side { display: none; }
+  .inline-only { display: block; }
+}
+@media (max-width: 600px) {
+  .dials { grid-template-columns: 1fr; }
+  .ring { width: 72px; height: 72px; }
+  .ring-core { width: 56px; height: 56px; font-size: 22px; }
+  .panel { padding: 18px 16px; }
+  .kv { grid-template-columns: 92px minmax(0, 1fr); }
+}

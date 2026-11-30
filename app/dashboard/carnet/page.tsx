@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabase } from "@/lib/supabase";
 import styles from "@/components/dashboard/dashboard.module.css";
+import carnet from "./carnet.module.css";
 import { Breadcrumb, EmptyState } from "@/components/dashboard/ui";
 import { formatDate, resolveShooterNames } from "@/components/dashboard/data";
 import { RangeLogForm } from "@/components/dashboard/RangeLogForm";
@@ -15,6 +16,7 @@ import {
 import { downloadRangeLogPdf } from "@/lib/rangeLogPdf";
 import {
   evaluateCompliance,
+  THRESHOLDS,
   type ComplianceVerdict,
 } from "@/lib/complianceThresholds";
 import type { Shooter } from "@/components/dashboard/types";
@@ -38,11 +40,6 @@ import {
 
 /* ────────────────────────────── Tokens ───────────────────────────────── */
 
-const REGIME_COLOR: Record<Regime, string> = {
-  pia207: "#5ad99b",
-  fdo: "#4D8AFF",
-  club: "#FFB300",
-};
 const STATUS_COLOR: Record<ValidationStatus, string> = {
   draft: "#888888",
   pending: "#FFB300",
@@ -54,9 +51,6 @@ const VERDICT_COLOR: Record<ComplianceVerdict, string> = {
   non_conforme: "#E84040",
   na: "#888888",
 };
-
-// Date · Régime · Type · Munitions · Durée · Arme · Statut
-const CARNET_COLS = "96px 130px minmax(0,1fr) 90px 80px minmax(0,1fr) 110px";
 
 /** Minutes → « Xh » si pile, sinon « XhYY » (ex: 30 → « 0h30 », 90 → « 1h30 »).
  *  Exact, jamais arrondi à l'heure. */
@@ -102,6 +96,7 @@ function CarnetDetail() {
   // Erreur brute conservée à part : OM002 se rend avec son hint et un CTA.
   const [planError, setPlanError] = useState<unknown>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -193,6 +188,31 @@ function CarnetDetail() {
     );
   }
 
+  // Séance affichée dans le panneau : celle cliquée, sinon la première en
+  // attente (la tâche de l'instructeur), sinon la plus récente.
+  const selected =
+    entries.find((e) => e.id === selectedId) ??
+    entries.find((e) => e.validation_status === "pending") ??
+    entries[0] ??
+    null;
+  const pendingCount = entries.filter(
+    (e) => e.validation_status === "pending"
+  ).length;
+
+  const panel = selected ? (
+    <ValidationPanel
+      entry={selected}
+      pendingCount={pendingCount}
+      note={noteById[selected.id] ?? ""}
+      onNote={(v) => setNoteById((m) => ({ ...m, [selected.id]: v }))}
+      busy={busyId === selected.id}
+      onAction={(a) => onValidate(selected, a)}
+    />
+  ) : null;
+  const exportBlock = shooter ? (
+    <ExportBlock shooter={shooter} entries={entries} />
+  ) : null;
+
   return (
     <div className={`${styles.page} px-6 py-8 md:px-10 md:py-10`}>
       <Breadcrumb
@@ -224,95 +244,94 @@ function CarnetDetail() {
       {loading && !shooter ? (
         <EmptyState>Chargement…</EmptyState>
       ) : !shooter ? null : (
-        <>
-          {/* HEADER */}
-          <div className={styles["page-head"]}>
-            <div>
-              <div className={styles.eyebrow}>Module · Carnet réglementaire</div>
-              <h1 className={styles.title}>{shooter.name}</h1>
-              <div className={styles["title-sub"]}>
-                Registre des séances réglementaires · validation instructeur
+        <div className={carnet.layout}>
+          <section className={carnet.main}>
+            {/* HEADER */}
+            <div className={styles["page-head"]}>
+              <div>
+                <div className={styles.eyebrow}>
+                  Module · Carnet réglementaire
+                </div>
+                <h1 className={styles.title}>{shooter.name}</h1>
+                <div className={styles["title-sub"]}>
+                  Registre des séances réglementaires · validation instructeur
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* CONFORMITÉ — verdict + compteurs 12 mois */}
-          <ComplianceStrip
-            compliance={compliance}
-            entries={entries}
-            shooter={shooter}
-            declaredRegimes={declaredRegimes}
-          />
+            {/* CONFORMITÉ — cadrans 12 mois */}
+            <ComplianceDials
+              compliance={compliance}
+              entries={entries}
+              declaredRegimes={declaredRegimes}
+            />
 
-          {/* SÉANCES */}
-          <div className={styles["section-head"]}>
-            <h2>
-              <span className={styles.num}>01</span> Séances{" "}
-              <em>réglementaires.</em>
-            </h2>
-            <div className={styles.meta}>{entries.length} entrées</div>
-          </div>
-
-          <div className={styles["action-bar"]}>
-            <button
-              type="button"
-              onClick={() => setFormOpen(true)}
-              className={styles["btn-red"]}
-            >
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                <path d="M6 1v10M1 6h10" stroke="currentColor" strokeWidth="1.6" />
-              </svg>
-              Saisir une séance
-            </button>
-          </div>
-
-          {planError != null && (
-            <div style={{ marginBottom: 16 }}>
-              <PlanBlockedNotice error={planError} />
-            </div>
-          )}
-
-          {actionError && (
-            <div className="mb-4 border border-[#E84040]/50 bg-[#E84040]/[0.08] px-4 py-3 font-mono text-xs uppercase tracking-[0.18em] text-[#E84040]">
-              {actionError}
-            </div>
-          )}
-
-          {entries.length === 0 ? (
-            <div
-              className={styles.panel}
-              style={{ marginBottom: 32, padding: 24 }}
-            >
-              <EmptyState>Aucune séance au carnet</EmptyState>
-            </div>
-          ) : (
-            <div className={styles.panel} style={{ marginBottom: 32 }}>
-              <div
-                className={styles["st-head"]}
-                style={{ gridTemplateColumns: CARNET_COLS }}
+            {/* REGISTRE */}
+            <div className={carnet["reg-head"]}>
+              <span className={carnet["reg-title"]}>
+                Registre · chronologie ·{" "}
+                <strong>
+                  {entries.length} {entries.length > 1 ? "séances" : "séance"}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setFormOpen(true)}
+                className={carnet["btn-add"]}
               >
-                <span>Date</span>
-                <span>Régime</span>
-                <span>Type</span>
-                <span style={{ textAlign: "right" }}>Munitions</span>
-                <span style={{ textAlign: "right" }}>Durée</span>
-                <span>Arme</span>
-                <span>Statut</span>
-              </div>
-              {entries.map((e) => (
-                <EntryRow
-                  key={e.id}
-                  entry={e}
-                  note={noteById[e.id] ?? ""}
-                  onNote={(v) =>
-                    setNoteById((m) => ({ ...m, [e.id]: v }))
-                  }
-                  busy={busyId === e.id}
-                  onAction={(a) => onValidate(e, a)}
-                />
-              ))}
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                  <path
+                    d="M6 1v10M1 6h10"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  />
+                </svg>
+                Saisir une séance
+              </button>
             </div>
-          )}
+
+            {planError != null && (
+              <div style={{ marginBottom: 16 }}>
+                <PlanBlockedNotice error={planError} />
+              </div>
+            )}
+
+            {actionError && (
+              <div className="mb-4 border border-[#E84040]/50 bg-[#E84040]/[0.08] px-4 py-3 font-mono text-xs uppercase tracking-[0.18em] text-[#E84040]">
+                {actionError}
+              </div>
+            )}
+
+            {entries.length === 0 ? (
+              <div className={carnet.panel} style={{ marginBottom: 32 }}>
+                <EmptyState>Aucune séance au carnet</EmptyState>
+              </div>
+            ) : (
+              <div className={carnet.timeline} style={{ marginBottom: 32 }}>
+                {entries.map((e) => (
+                  <div key={e.id}>
+                    <EntryItem
+                      entry={e}
+                      selected={selected?.id === e.id}
+                      onSelect={() => setSelectedId(e.id)}
+                    />
+                    {/* Une colonne : le panneau sous la séance choisie. */}
+                    {selected?.id === e.id && (
+                      <div className={carnet["inline-only"]}>{panel}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className={carnet["inline-only"]}>{exportBlock}</div>
+          </section>
+
+          {/* Deux colonnes : panneau fixe à droite. */}
+          <aside className={carnet.side}>
+            {panel}
+            {exportBlock}
+          </aside>
 
           {formOpen && (
             <RangeLogForm
@@ -321,23 +340,21 @@ function CarnetDetail() {
               onCreated={() => load()}
             />
           )}
-        </>
+        </div>
       )}
     </div>
   );
 }
 
-/* ────────────────────────── Conformité (compteurs) ───────────────────── */
+/* ────────────────────────── Conformité (cadrans) ─────────────────────── */
 
-function ComplianceStrip({
+function ComplianceDials({
   compliance,
   entries,
-  shooter,
   declaredRegimes,
 }: {
   compliance: RegimeCompliance[];
   entries: RangeLogEntry[];
-  shooter: Shooter;
   declaredRegimes: Regime[] | null;
 }) {
   // Régimes déclarés uniquement. null = rien de déclaré → les trois, comme
@@ -360,64 +377,79 @@ function ComplianceStrip({
     }
   }
   return (
-    <div
-      className={styles["kpi-grid"]}
-      // Suit le nombre de régimes affichés : un tireur mono-régime n'a pas
-      // deux colonnes vides.
-      style={{ gridTemplateColumns: `repeat(${regimes.length}, 1fr)` }}
-    >
+    <div className={carnet.dials}>
       {regimes.map((r) => {
         const c = compliance.find((x) => x.regime === r);
-        const validatedCount = entries.filter(
-          (e) => e.regime === r && e.validation_status === "validated"
-        ).length;
         const sessions = c?.validated_sessions_12m ?? 0;
         const minutes = c?.validated_minutes_12m ?? 0;
         const rounds = c?.validated_rounds_12m ?? 0;
+        const tirControle = tirControleByRegime.get(r) ?? 0;
         const result = evaluateCompliance({
           regime: r,
           sessions12m: sessions,
           minutes12m: minutes,
           rounds12m: rounds,
-          tirControle12m: tirControleByRegime.get(r) ?? 0,
+          tirControle12m: tirControle,
         });
-        return (
-          <div key={r} className={styles.kpi}>
-            <div className={styles["kpi-head"]}>
-              <span className={styles["kpi-l"]}>{REGIME_LABELS[r]}</span>
-              <span
-                className={`${styles["kpi-badge"]} ${styles.flat}`}
-                style={{
-                  color: VERDICT_COLOR[result.verdict],
-                  borderColor: VERDICT_COLOR[result.verdict],
-                }}
-              >
-                {result.label}
-              </span>
-            </div>
-            <span className={styles["kpi-v"]} style={{ fontSize: 34 }}>
-              {sessions}
-              <span className={styles.unit}>
-                {sessions > 1 ? " séances" : " séance"}
-              </span>
-            </span>
-            <span className={styles["kpi-sub"]}>
-              {fmtHours(minutes)} · {rounds} cartouches · {result.requirement}
-            </span>
-            {/* Export PDF : relevé signable, entrées VALIDÉES uniquement —
-                masqué tant qu'il n'y a rien à exporter. */}
-            {validatedCount > 0 && (
-              <button
-                type="button"
-                onClick={() =>
-                  downloadRangeLogPdf({ shooter, regime: r, entries })
+        // Cadran : séances comptées / seuil (source unique THRESHOLDS).
+        // PIA-207 n'a pas de seuil : anneau pointillé, compteur brut.
+        const dial =
+          r === "fdo"
+            ? {
+                done: sessions,
+                target: THRESHOLDS.fdo.minSessions as number | null,
+                main: `${fmtHours(minutes)} sur ${fmtHours(THRESHOLDS.fdo.minMinutes)}`,
+                sub: `${rounds} cartouches · ${result.requirement}`,
+              }
+            : r === "club"
+              ? {
+                  done: tirControle,
+                  target: THRESHOLDS.club.minTirControle as number | null,
+                  main: `${tirControle} ${tirControle > 1 ? "tirs contrôlés" : "tir contrôlé"}`,
+                  sub: `${sessions} ${sessions > 1 ? "séances" : "séance"} · ${result.requirement}`,
                 }
-                className={styles["btn-mini"]}
-                style={{ marginTop: 10, justifySelf: "start" }}
+              : {
+                  done: sessions,
+                  target: null as number | null,
+                  main: `${fmtHours(minutes)} · ${rounds} cartouches`,
+                  sub: `12 derniers mois · ${result.requirement}`,
+                };
+        const pct =
+          dial.target == null
+            ? 0
+            : Math.min(100, Math.round((dial.done / dial.target) * 100));
+        const color = VERDICT_COLOR[result.verdict];
+        return (
+          <div key={r} className={carnet.dial}>
+            <div className={carnet["dial-head"]}>
+              <span>{REGIME_LABELS[r]}</span>
+            </div>
+            <div className={carnet["dial-body"]}>
+              <div
+                className={`${carnet.ring} ${dial.target == null ? carnet.na : ""}`}
+                style={
+                  dial.target == null
+                    ? undefined
+                    : {
+                        background: `conic-gradient(${color} 0 ${pct}%, var(--surface-3) ${pct}% 100%)`,
+                      }
+                }
+                aria-hidden
               >
-                Exporter PDF ({validatedCount})
-              </button>
-            )}
+                <span className={carnet["ring-core"]}>
+                  {dial.target == null
+                    ? dial.done
+                    : `${dial.done}/${dial.target}`}
+                </span>
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div className={carnet["dial-verdict"]} style={{ color }}>
+                  {result.label}
+                </div>
+                <div className={carnet["dial-main"]}>{dial.main}</div>
+                <div className={carnet["dial-sub"]}>{dial.sub}</div>
+              </div>
+            </div>
           </div>
         );
       })}
@@ -425,209 +457,273 @@ function ComplianceStrip({
   );
 }
 
-/* ──────────────────────────────── Ligne ──────────────────────────────── */
+/* ─────────────────────────────── Registre ────────────────────────────── */
 
-function EntryRow({
+function ackText(ack?: RangeLogAcknowledgement): {
+  label: string;
+  color: string;
+} {
+  if (!ack) return { label: "Sans réponse du tireur", color: "var(--dim)" };
+  return ack.status === "confirmed"
+    ? { label: "Confirmée par le tireur", color: "var(--green)" }
+    : { label: "Contestée par le tireur", color: "var(--red)" };
+}
+
+function statusLine(e: RangeLogEntry): string {
+  switch (e.validation_status) {
+    case "pending":
+      return "Attend votre validation";
+    case "validated":
+      return `Validée par ${e.validator_name || "—"}${
+        e.validated_at ? ` le ${formatDate(e.validated_at)}` : ""
+      }`;
+    case "rejected":
+      return "Rejetée";
+    case "draft":
+    default:
+      return "Brouillon du tireur";
+  }
+}
+
+function EntryItem({
   entry: e,
+  selected,
+  onSelect,
+}: {
+  entry: RangeLogEntry;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const c = STATUS_COLOR[e.validation_status];
+  const meta = [
+    `${e.rounds_fired} cart.`,
+    e.duration_minutes ? fmtDuration(e.duration_minutes) : null,
+    e.weapon_label,
+    e.location,
+  ].filter(Boolean);
+  const ack = awaitsShooterAnswer(e) ? ackText(e.acknowledgement) : null;
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={`${carnet.event} ${selected ? carnet.selected : ""}`}
+      style={{ "--c": c, "--sel": c } as React.CSSProperties}
+    >
+      <span
+        className={`${carnet.dot} ${
+          e.validation_status === "draft" ? carnet.hollow : ""
+        }`}
+        aria-hidden
+      />
+      <div className={carnet["ev-title"]}>
+        {formatDate(e.date)} · {sessionTypeLabel(e.session_type)} ·{" "}
+        {regimeLabel(e.regime)}
+      </div>
+      <div className={carnet["ev-meta"]}>
+        {meta.join(" · ")} ·{" "}
+        <span className={carnet["ev-status"]}>{statusLine(e)}</span>
+      </div>
+      {ack && (
+        <div className={carnet["ev-ack"]} style={{ color: ack.color }}>
+          {ack.label}
+          {e.acknowledgement
+            ? ` · ${formatDate(e.acknowledgement.acknowledged_at)}`
+            : ""}
+        </div>
+      )}
+    </button>
+  );
+}
+
+/* ───────────────────────── Panneau de validation ─────────────────────── */
+
+function ValidationPanel({
+  entry: e,
+  pendingCount,
   note,
   onNote,
   busy,
   onAction,
 }: {
   entry: RangeLogEntry;
+  pendingCount: number;
   note: string;
   onNote: (v: string) => void;
   busy: boolean;
   onAction: (a: "validate" | "reject") => void;
 }) {
-  const locked = e.validation_status === "validated";
+  // Double signature : réponse du tireur, en lecture seule (il répond depuis
+  // l'app). Seulement sur les séances qu'il n'a pas saisies.
+  const answers = awaitsShooterAnswer(e);
+  const ack = answers ? e.acknowledgement : undefined;
+  const ackInfo = answers ? ackText(ack) : null;
   return (
-    <div
-      style={{
-        borderBottom: "1px solid var(--line)",
-        padding: "2px 0",
-      }}
-    >
-      <div
-        className={styles["st-row"]}
-        style={{ gridTemplateColumns: CARNET_COLS, cursor: "default" }}
-      >
-        <span className={styles.date}>{formatDate(e.date)}</span>
-        <span>
-          <Badge color={REGIME_COLOR[e.regime]}>{regimeLabel(e.regime)}</Badge>
-        </span>
-        <span className={styles.nm} style={{ minWidth: 0 }}>
-          {sessionTypeLabel(e.session_type)}
-          {e.location && <span className={styles.s}>{e.location}</span>}
-        </span>
-        <span className={styles.num} style={{ textAlign: "right" }}>
-          {e.rounds_fired}
-        </span>
-        <span className={styles.num} style={{ textAlign: "right" }}>
-          {fmtDuration(e.duration_minutes)}
-        </span>
-        <span
-          className={styles.nm}
-          style={{ minWidth: 0, fontWeight: 400, textTransform: "none" }}
-        >
-          {e.weapon_label || "—"}
-        </span>
-        <span>
-          <Badge color={STATUS_COLOR[e.validation_status]}>
-            {VALIDATION_LABELS[e.validation_status]}
-          </Badge>
-        </span>
+    <div className={carnet.panel}>
+      <div className={carnet.eyebrow}>
+        Validation ·{" "}
+        {pendingCount > 0 ? (
+          <strong>{pendingCount} en attente</strong>
+        ) : (
+          "aucune en attente"
+        )}
+      </div>
+      <div className={carnet["panel-title"]}>
+        {sessionTypeLabel(e.session_type)} · {formatDate(e.date)}
       </div>
 
+      <dl className={carnet.kv}>
+        <dt>Statut</dt>
+        <dd>
+          <span
+            className={carnet.tag}
+            style={
+              { "--c": STATUS_COLOR[e.validation_status] } as React.CSSProperties
+            }
+          >
+            {VALIDATION_LABELS[e.validation_status]}
+          </span>
+        </dd>
+        <dt>Régime</dt>
+        <dd>{regimeLabel(e.regime)}</dd>
+        <dt>Lieu</dt>
+        <dd>{e.location || "—"}</dd>
+        <dt>Munitions</dt>
+        <dd>
+          {e.rounds_fired} cartouches{e.caliber ? ` · ${e.caliber}` : ""}
+        </dd>
+        <dt>Durée</dt>
+        <dd>{fmtDuration(e.duration_minutes)}</dd>
+        <dt>Arme</dt>
+        <dd>{e.weapon_label || "—"}</dd>
+        {ackInfo && (
+          <>
+            <dt>Tireur</dt>
+            <dd style={{ color: ackInfo.color }}>
+              {ackInfo.label}
+              {ack ? ` · ${formatDate(ack.acknowledged_at)}` : ""}
+            </dd>
+          </>
+        )}
+      </dl>
+
+      {/* Contestation : à lire avant de valider. */}
+      {ack?.status === "contested" && ack.reason && (
+        <div className={`${carnet.notice} ${carnet.contested}`}>
+          <span className={carnet.label} style={{ color: "var(--red)" }}>
+            Motif du tireur
+          </span>
+          {ack.reason}
+        </div>
+      )}
+
       {/* Verrou : entrée validée = immuable, aucune action */}
-      {locked && (
-        <div
-          style={{
-            padding: "0 16px 12px",
-            fontFamily: "var(--mono)",
-            fontSize: 10,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-            color: "var(--dim)",
-          }}
-        >
-          Validée par{" "}
-          <strong style={{ color: "var(--ink)" }}>
-            {e.validator_name || "—"}
-          </strong>
+      {e.validation_status === "validated" && (
+        <div className={carnet.notice}>
+          Validée par <strong>{e.validator_name || "—"}</strong>
           {e.validator_qualification ? ` · ${e.validator_qualification}` : ""}
-          {e.validated_at ? ` · ${formatDate(e.validated_at)}` : ""}
+          {e.validated_at ? ` · ${formatDate(e.validated_at)}` : ""}. Entrée
+          verrouillée.
         </div>
       )}
 
-      {/* Motif de rejet éventuel */}
-      {e.validation_status === "rejected" && e.validation_note && (
-        <div
-          style={{
-            padding: "0 16px 12px",
-            fontFamily: "var(--mono)",
-            fontSize: 10,
-            letterSpacing: "0.1em",
-            color: "var(--dim)",
-          }}
-        >
-          Motif : <span style={{ color: "var(--ink)" }}>{e.validation_note}</span>
+      {e.validation_status === "rejected" && (
+        <div className={carnet.notice}>
+          Rejetée.
+          {e.validation_note ? (
+            <>
+              {" "}
+              Motif : <strong>{e.validation_note}</strong>
+            </>
+          ) : null}
         </div>
       )}
 
-      {/* Double signature : réponse du tireur, en lecture seule (il répond
-          depuis l'app). Seulement sur les séances qu'il n'a pas saisies. */}
-      {awaitsShooterAnswer(e) && <AcknowledgementLine ack={e.acknowledgement} />}
+      {e.validation_status === "draft" && (
+        <div className={carnet.notice}>
+          Brouillon du tireur : il doit la soumettre avant validation.
+        </div>
+      )}
 
       {/* Actions de validation : sur pending uniquement (D1) */}
       {e.validation_status === "pending" && (
-        <div
-          style={{
-            display: "flex",
-            gap: 8,
-            alignItems: "center",
-            padding: "0 16px 14px",
-            flexWrap: "wrap",
-          }}
-        >
-          <input
-            type="text"
+        <>
+          <textarea
             value={note}
             onChange={(ev) => onNote(ev.target.value)}
-            placeholder="Note de validation (optionnelle)"
+            placeholder="Note de validation (facultative)"
+            aria-label="Note de validation (facultative)"
             disabled={busy}
-            style={{
-              flex: 1,
-              minWidth: 180,
-              background: "var(--bg)",
-              border: "1px solid var(--line-2)",
-              color: "var(--ink)",
-              padding: "8px 12px",
-              fontFamily: "var(--mono)",
-              fontSize: 12,
-              outline: "none",
-            }}
+            className={carnet.note}
           />
+          <div className={carnet.sign}>
+            Votre nom et votre qualification sont apposés à la validation,
+            avec la date.
+          </div>
           <button
             type="button"
             onClick={() => onAction("validate")}
             disabled={busy}
-            className={styles["btn-mini"]}
-            style={{
-              borderColor: "var(--green)",
-              color: "var(--green)",
-              opacity: busy ? 0.5 : 1,
-            }}
+            className={carnet["btn-validate"]}
           >
-            {busy ? "…" : "Valider"}
+            {busy ? "…" : "Valider la séance"}
           </button>
           <button
             type="button"
             onClick={() => onAction("reject")}
             disabled={busy}
-            className={styles["btn-mini"]}
-            style={{
-              borderColor: "var(--red)",
-              color: "var(--red)",
-              opacity: busy ? 0.5 : 1,
-            }}
+            className={carnet["btn-reject"]}
           >
             {busy ? "…" : "Rejeter"}
           </button>
-        </div>
+        </>
       )}
     </div>
   );
 }
 
-function AcknowledgementLine({ ack }: { ack?: RangeLogAcknowledgement }) {
-  const label = !ack
-    ? "Sans réponse du tireur"
-    : ack.status === "confirmed"
-      ? "Confirmée par le tireur"
-      : "Contestée par le tireur";
-  const color = !ack
-    ? "var(--dim)"
-    : ack.status === "confirmed"
-      ? "var(--green)"
-      : "var(--red)";
-  return (
-    <div
-      style={{
-        padding: "0 16px 12px",
-        fontFamily: "var(--mono)",
-        fontSize: 10,
-        letterSpacing: "0.1em",
-        color: "var(--dim)",
-      }}
-    >
-      <span style={{ color, textTransform: "uppercase", letterSpacing: "0.12em" }}>
-        {label}
-      </span>
-      {ack ? ` · ${formatDate(ack.acknowledged_at)}` : ""}
-      {ack?.status === "contested" && ack.reason && (
-        <div style={{ marginTop: 4 }}>
-          Motif du tireur :{" "}
-          <span style={{ color: "var(--ink)" }}>{ack.reason}</span>
-        </div>
-      )}
-    </div>
-  );
-}
+/* ───────────────────────────── Export officiel ───────────────────────── */
 
-function Badge({
-  color,
-  children,
+/**
+ * Un relevé PDF par régime qui a des séances validées, déclaré ou non : un
+ * régime retiré de la fiche garde ainsi son relevé. Le PDF ne prend que les
+ * séances validées.
+ */
+function ExportBlock({
+  shooter,
+  entries,
 }: {
-  color: string;
-  children: React.ReactNode;
+  shooter: Shooter;
+  entries: RangeLogEntry[];
 }) {
+  const regimes = (Object.keys(REGIME_LABELS) as Regime[])
+    .map((r) => ({
+      regime: r,
+      count: entries.filter(
+        (e) => e.regime === r && e.validation_status === "validated"
+      ).length,
+    }))
+    .filter((x) => x.count > 0);
   return (
-    <span
-      className={styles.badge}
-      style={{ color, borderColor: color, justifySelf: "start" }}
-    >
-      {children}
-    </span>
+    <div className={carnet.panel}>
+      <div className={carnet.eyebrow}>Export officiel</div>
+      {regimes.length === 0 ? (
+        <div className={carnet["export-note"]}>
+          Aucune séance validée : rien à exporter pour l&apos;instant.
+        </div>
+      ) : (
+        regimes.map(({ regime, count }) => (
+          <button
+            key={regime}
+            type="button"
+            onClick={() => downloadRangeLogPdf({ shooter, regime, entries })}
+            className={carnet["btn-export"]}
+          >
+            Relevé PDF {regimeLabel(regime)} ({count}{" "}
+            {count > 1 ? "séances validées" : "séance validée"})
+          </button>
+        ))
+      )}
+    </div>
   );
 }

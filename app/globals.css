@@ -26,10 +26,17 @@
   --radius: 0px;
 }
 
+/* Reset dans la couche « base » : hors couche, il écrasait toutes les classes
+   Tailwind d'espacement (px-6, mt-4…), qui vivent dans la couche « utilities ». */
+@layer base {
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+}
+
 * {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
   border-radius: 0 !important;
 }
 

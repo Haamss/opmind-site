@@ -300,12 +300,6 @@ export default function ProfilPage() {
     Math.round(((countSince(sessionDates, 30) * 45) / 60) * 10) / 10;
 
   /* ──────  Persistence  ────── */
-  async function persistPatch(patch: Record<string, unknown>) {
-    if (!userId) return;
-    const sb = getSupabase();
-    await sb.from("profiles").update(patch).eq("id", userId);
-  }
-
   async function handleSave() {
     if (!userId) return;
     setSaving(true);
@@ -349,13 +343,6 @@ export default function ProfilPage() {
     } finally {
       setSaving(false);
     }
-  }
-
-  async function toggleMfa() {
-    const next = !mfaEnabled;
-    setMfaEnabled(next);
-    setSaved(false);
-    await persistPatch({ mfa_enabled: next });
   }
 
   async function handlePasswordReset() {
@@ -691,10 +678,13 @@ export default function ProfilPage() {
               <div style={{ minWidth: 0 }}>
                 <div style={rowTitleStyle}>Double authentification.</div>
                 <div style={rowDescStyle}>
-                  Ajoute une couche de sécurité supplémentaire à la connexion.
+                  Bientôt disponible. Elle n&apos;est pas encore active sur
+                  votre compte.
                 </div>
               </div>
-              <Toggle on={mfaEnabled} onClick={toggleMfa} />
+              {/* Aucune connexion n'exige encore de second facteur : on
+                  n'affiche pas un réglage qui ne protège rien. */}
+              <Toggle on={false} disabled />
             </div>
           </div>
 
@@ -1746,20 +1736,30 @@ function UsageBadge({
   );
 }
 
-function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
+function Toggle({
+  on,
+  onClick,
+  disabled = false,
+}: {
+  on: boolean;
+  onClick?: () => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       onClick={onClick}
+      disabled={disabled}
       style={{
         width: 52,
         height: 28,
         background: on ? ACCENT : "#333",
         border: `1px solid ${on ? ACCENT : "#444"}`,
         position: "relative",
-        cursor: "pointer",
+        cursor: disabled ? "not-allowed" : "pointer",
+        opacity: disabled ? 0.4 : 1,
         flexShrink: 0,
         transition: "background .15s",
         borderRadius: 0,

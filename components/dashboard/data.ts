@@ -215,7 +215,14 @@ export async function fetchAssignments(
     .in("instructor_shooter_id", shooterIds)
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []) as Assignment[];
+  // Seule l'app écrit "overdue" en base : un devoir échu reste "pending" tant
+  // qu'elle n'a pas été ouverte. On bascule donc à l'affichage, comme l'app.
+  const now = Date.now();
+  return ((data ?? []) as Assignment[]).map((a) =>
+    a.status === "pending" && a.deadline && +new Date(a.deadline) < now
+      ? { ...a, status: "overdue" }
+      : a
+  );
 }
 
 export function joinShooterStats(

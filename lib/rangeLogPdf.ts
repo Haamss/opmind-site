@@ -11,6 +11,7 @@
 import jsPDF from "jspdf";
 import type { Shooter } from "@/components/dashboard/types";
 import {
+  awaitsShooterAnswer,
   fmtDuration,
   regimeLabel,
   sessionTypeLabel,
@@ -68,6 +69,15 @@ function validatorLine(e: RangeLogEntry): string {
   const qual = e.validator_qualification ? ` (${e.validator_qualification})` : "";
   const when = e.validated_at ? ` le ${fmtDateFR(e.validated_at)}` : "";
   return `Validé par ${who}${qual}${when}`;
+}
+
+/** Réponse du tireur (double signature), comme le PDF de l'app : un fait daté,
+ *  sans le motif de contestation (texte libre). null si rien à écrire. */
+function acknowledgementLine(e: RangeLogEntry): string | null {
+  const ack = e.acknowledgement;
+  if (!ack || !awaitsShooterAnswer(e)) return null;
+  const what = ack.status === "confirmed" ? "Confirmée" : "Contestée";
+  return `${what} par le tireur le ${fmtDateFR(ack.acknowledged_at)}`;
 }
 
 export function downloadRangeLogPdf(payload: RangeLogPdfPayload) {
@@ -241,6 +251,7 @@ export function downloadRangeLogPdf(payload: RangeLogPdfPayload) {
   drawTableHeader();
 
   entries.forEach((e) => {
+    const ackLine = acknowledgementLine(e);
     if (isPia) {
       // Observations au format constaté sur les livrets : type, score/notes
       // exclus, munitions, durée, calibre, lieu, puis validation (équivalent
@@ -253,6 +264,7 @@ export function downloadRangeLogPdf(payload: RangeLogPdfPayload) {
       const obs = [
         ...wrap(obsParts.join(" — "), widths[2]),
         ...wrap(validatorLine(e), widths[2]),
+        ...(ackLine ? wrap(ackLine, widths[2]) : []),
       ];
       drawRow([
         wrap(e.weapon_label || "—", widths[0]),
@@ -262,7 +274,10 @@ export function downloadRangeLogPdf(payload: RangeLogPdfPayload) {
     } else {
       drawRow([
         wrap(fmtDateFR(e.date), widths[0]),
-        wrap(sessionTypeLabel(e.session_type), widths[1]),
+        [
+          ...wrap(sessionTypeLabel(e.session_type), widths[1]),
+          ...(ackLine ? wrap(ackLine, widths[1]) : []),
+        ],
         wrap(e.weapon_label || "—", widths[2]),
         [String(e.rounds_fired)],
         [e.duration_minutes ? fmtDuration(e.duration_minutes) : "—"],
@@ -286,6 +301,26 @@ export function downloadRangeLogPdf(payload: RangeLogPdfPayload) {
       CONTENT_W
     ) as string[];
     attest.forEach((line) => {
+      safeY(4);
+      doc.text(line, MARGIN_X, y);
+      y += 4;
+    });
+  }
+
+  // Sens de la mention « Confirmée / Contestée par le tireur », si présente.
+  if (entries.some((e) => acknowledgementLine(e) !== null)) {
+    y += 4;
+    safeY(10);
+    setColor(GREY);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(8);
+    const ackNote = doc.splitTextToSize(
+      "Pour une séance saisie par l'instructeur, « Confirmée par le tireur » " +
+        "ou « Contestée par le tireur » reproduit la réponse donnée par le " +
+        "tireur dans OpMind, à la date indiquée.",
+      CONTENT_W
+    ) as string[];
+    ackNote.forEach((line) => {
       safeY(4);
       doc.text(line, MARGIN_X, y);
       y += 4;

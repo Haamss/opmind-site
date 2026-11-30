@@ -89,6 +89,29 @@ export interface RangeLogEntry {
   validator_qualification: string | null;
   validation_note: string | null;
   created_at: string;
+  /** Réponse du tireur (table à part), jointe par fetchRangeLogEntries. */
+  acknowledgement?: RangeLogAcknowledgement;
+}
+
+/** Réponse du tireur à une séance saisie par son instructeur (double
+ *  signature, table range_log_acknowledgements). Écrite uniquement par le
+ *  tireur, depuis l'app (RPC acknowledge_range_log_entry) : le site la lit.
+ *  Ne change ni le statut de validation ni le décompte de conformité. */
+export type AcknowledgementStatus = "confirmed" | "contested";
+
+export interface RangeLogAcknowledgement {
+  entry_id: string;
+  status: AcknowledgementStatus;
+  /** Motif, présent seulement si contestée. */
+  reason: string | null;
+  acknowledged_at: string;
+}
+
+/** Séance saisie par quelqu'un d'autre que le tireur (instructeur, séance
+ *  collective) et liée à un compte : la seule que le tireur peut confirmer
+ *  ou contester. */
+export function awaitsShooterAnswer(e: RangeLogEntry): boolean {
+  return e.shooter_user_id != null && e.created_by !== e.shooter_user_id;
 }
 
 /** Ligne brute de la vue range_log_compliance (12 mois glissants). */
@@ -151,7 +174,25 @@ export async function fetchRangeLogEntries(
     .or(shooterOrFilter(shooter))
     .order("date", { ascending: false });
   if (error) throw error;
-  return (data ?? []) as unknown as RangeLogEntry[];
+  const entries = (data ?? []) as unknown as RangeLogEntry[];
+
+  // Réponses du tireur : requête à part, best-effort. Si elle échoue, le
+  // carnet s'affiche quand même, sans les mentions de confirmation. La RLS
+  // ne rend que les réponses des séances que l'on voit. Sans compte lié, le
+  // tireur ne peut pas répondre : rien à lire.
+  if (shooter.shooter_id && entries.length > 0) {
+    const { data: acks, error: ackErr } = await getSupabase()
+      .from("range_log_acknowledgements")
+      .select("entry_id,status,reason,acknowledged_at")
+      .eq("shooter_user_id", shooter.shooter_id);
+    if (!ackErr && acks) {
+      const byEntry = new Map(
+        (acks as unknown as RangeLogAcknowledgement[]).map((a) => [a.entry_id, a])
+      );
+      for (const e of entries) e.acknowledgement = byEntry.get(e.id);
+    }
+  }
+  return entries;
 }
 
 /**

@@ -250,15 +250,28 @@ export default function DashboardPage() {
     if (!window.confirm("Supprimer cette session ?")) return;
     try {
       const sb = getSupabase();
-      await sb.from("module_sessions").delete().eq("id", sessionId);
+      // Un refus de la base (ex. séance liée à une entrée validée du carnet)
+      // arrive dans `error`, sans exception : la séance reste affichée.
+      const { error } = await sb
+        .from("module_sessions")
+        .delete()
+        .eq("id", sessionId);
+      if (error) {
+        console.error("Suppression session refusée:", error);
+        window.alert(
+          "Cette session n'a pas pu être supprimée. Si elle est liée à une séance validée du carnet réglementaire, elle est conservée."
+        );
+        return;
+      }
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
       setSessionsCount((c) => Math.max(0, c - 1));
       const removed = sessions.find((s) => s.id === sessionId);
       const removedShots =
         Number(removed?.total_shots) || Number(removed?.shots_fired) || 0;
       setAmmoCount((c) => Math.max(0, c - removedShots));
-    } catch {
-      // ignore
+    } catch (e) {
+      console.error("Suppression session échouée:", e);
+      window.alert("Cette session n'a pas pu être supprimée. Réessaie plus tard.");
     }
   }
 

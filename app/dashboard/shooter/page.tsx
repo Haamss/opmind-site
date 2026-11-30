@@ -141,7 +141,7 @@ function ShooterDetail() {
         sb
           .from("instructor_shooters")
           .select(
-            "id,instructor_id,shooter_id,name,unit,grade,specialite,instructor_notes,status,linked_at,carnet_regimes"
+            "id,instructor_id,shooter_id,name,unit,grade,specialite,instructor_notes,status,linked_at,invite_status,carnet_regimes"
           )
           .eq("id", id)
           .maybeSingle(),
@@ -422,12 +422,13 @@ function ShooterDetail() {
                 {isPro(shooter) && (
                   <span className={`${styles.badge} ${styles.pro}`}>Pro</span>
                 )}
+                {/* Actif = invitation acceptée ; status vaut toujours "active". */}
                 <span
                   className={`${styles.badge} ${
-                    shooter.status === "active" ? styles.actif : ""
+                    shooter.invite_status === "accepted" ? styles.actif : ""
                   }`}
                 >
-                  {shooter.status === "active" ? "Actif" : "En attente"}
+                  {shooter.invite_status === "accepted" ? "Actif" : "En attente"}
                 </span>
               </div>
               <div className={styles["id-line"]}>

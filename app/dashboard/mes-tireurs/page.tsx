@@ -644,7 +644,7 @@ function TopHeader({
           color: "var(--dim)",
         }}
       >
-        <span style={{ color: "var(--dim-2)" }}>Dashboard</span>
+        <span style={{ color: "var(--dim-2)" }}>Tableau de bord</span>
         <span style={{ margin: "0 8px", color: "var(--dim-2)" }}>/</span>
         <span style={{ color: "var(--ink)" }}>Mes Tireurs</span>
       </div>

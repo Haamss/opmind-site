@@ -387,7 +387,7 @@ function ShooterDetail() {
     <div className={`${styles.page} px-6 py-8 md:px-10 md:py-10`}>
       <Breadcrumb
         items={[
-          { label: "Dashboard", href: "/dashboard" },
+          { label: "Tableau de bord", href: "/dashboard" },
           { label: "Mes Tireurs", href: "/dashboard/mes-tireurs" },
           { label: shooter?.name ?? "…" },
         ]}
@@ -493,10 +493,10 @@ function ShooterDetail() {
 
           {/* KPI GRID */}
           <div className={styles["kpi-grid"]}>
-            {/* Sessions */}
+            {/* Séances */}
             <div className={styles.kpi}>
               <div className={styles["kpi-head"]}>
-                <span className={styles["kpi-l"]}>Sessions</span>
+                <span className={styles["kpi-l"]}>Séances</span>
                 {stats.sessions30d > 0 ? (
                   <span className={`${styles["kpi-badge"]} ${styles.up}`}>
                     ↗ +{stats.sessions30d} / 30j

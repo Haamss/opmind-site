@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabase } from "@/lib/supabase";
 import styles from "@/components/dashboard/dashboard.module.css";
 import { Breadcrumb, EmptyState } from "@/components/dashboard/ui";
-import { formatDate } from "@/components/dashboard/data";
+import { formatDate, resolveShooterNames } from "@/components/dashboard/data";
 import { RangeLogForm } from "@/components/dashboard/RangeLogForm";
 import {
   PlanBlockedNotice,
@@ -123,12 +123,14 @@ function CarnetDetail() {
         return;
       }
       const s = row as Shooter;
-      const [ent, comp, declared] = await Promise.all([
+      const [ent, comp, declared, [resolved]] = await Promise.all([
         fetchRangeLogEntries(s),
         fetchRangeLogCompliance(s),
         fetchDeclaredRegimes(s),
+        // Nom affiché (et exporté dans le PDF) = profil lié, comme la fiche.
+        resolveShooterNames([s]),
       ]);
-      setShooter(s);
+      setShooter(resolved ?? s);
       setEntries(ent);
       setCompliance(comp);
       setDeclaredRegimes(declared);

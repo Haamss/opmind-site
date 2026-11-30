@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { isInstructorRole } from "../../../lib/roles";
+import shell from "./shell.module.css";
 
 const FONT_RAJDHANI =
   "var(--font-rajdhani), 'Rajdhani', system-ui, sans-serif";
@@ -28,11 +29,17 @@ export default function DashboardSidebar({
   stagesCount,
   sessionsCount,
   shootersCount,
+  open = false,
+  onNavigate,
 }: {
   profile: SidebarProfile | null;
   stagesCount: number;
   sessionsCount: number;
   shootersCount: number;
+  /** Sous 900 px : menu déplié (sans effet sur ordinateur). */
+  open?: boolean;
+  /** Appelé au clic sur un lien, pour replier le menu sur téléphone. */
+  onNavigate?: () => void;
 }) {
   const pathname = usePathname() || "/dashboard";
   const searchParams = useSearchParams();
@@ -129,17 +136,13 @@ export default function DashboardSidebar({
 
   return (
     <aside
+      id="dashboard-menu"
+      className={`${shell.sidebar} ${open ? shell.open : ""}`}
       style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        bottom: 0,
-        width: 220,
         background: "#0d0d0d",
         borderRight: "1px solid #1a1a1a",
         display: "flex",
         flexDirection: "column",
-        zIndex: 50,
         fontFamily: FONT_RAJDHANI,
       }}
     >
@@ -199,6 +202,7 @@ export default function DashboardSidebar({
                   <Link
                     key={it.label}
                     href={it.href}
+                    onClick={onNavigate}
                     style={{
                       display: "flex",
                       alignItems: "center",

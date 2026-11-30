@@ -23,11 +23,13 @@ import {
   fetchRangeLogEntries,
   fetchRangeLogCompliance,
   validateRangeLogEntry,
+  awaitsShooterAnswer,
   regimeLabel,
   sessionTypeLabel,
   fmtDuration,
   REGIME_LABELS,
   VALIDATION_LABELS,
+  type RangeLogAcknowledgement,
   type RangeLogEntry,
   type RegimeCompliance,
   type Regime,
@@ -513,6 +515,10 @@ function EntryRow({
         </div>
       )}
 
+      {/* Double signature : réponse du tireur, en lecture seule (il répond
+          depuis l'app). Seulement sur les séances qu'il n'a pas saisies. */}
+      {awaitsShooterAnswer(e) && <AcknowledgementLine ack={e.acknowledgement} />}
+
       {/* Actions de validation : sur pending uniquement (D1) */}
       {e.validation_status === "pending" && (
         <div
@@ -568,6 +574,41 @@ function EntryRow({
           >
             {busy ? "…" : "Rejeter"}
           </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AcknowledgementLine({ ack }: { ack?: RangeLogAcknowledgement }) {
+  const label = !ack
+    ? "Sans réponse du tireur"
+    : ack.status === "confirmed"
+      ? "Confirmée par le tireur"
+      : "Contestée par le tireur";
+  const color = !ack
+    ? "var(--dim)"
+    : ack.status === "confirmed"
+      ? "var(--green)"
+      : "var(--red)";
+  return (
+    <div
+      style={{
+        padding: "0 16px 12px",
+        fontFamily: "var(--mono)",
+        fontSize: 10,
+        letterSpacing: "0.1em",
+        color: "var(--dim)",
+      }}
+    >
+      <span style={{ color, textTransform: "uppercase", letterSpacing: "0.12em" }}>
+        {label}
+      </span>
+      {ack ? ` · ${formatDate(ack.acknowledged_at)}` : ""}
+      {ack?.status === "contested" && ack.reason && (
+        <div style={{ marginTop: 4 }}>
+          Motif du tireur :{" "}
+          <span style={{ color: "var(--ink)" }}>{ack.reason}</span>
         </div>
       )}
     </div>

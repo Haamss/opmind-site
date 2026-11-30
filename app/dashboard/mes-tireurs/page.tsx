@@ -345,12 +345,13 @@ export default function MesTireursPage() {
     return c;
   }, [shooters]);
 
+  // status vaut toujours "active" : l'état réel de l'invitation est invite_status.
   const activeShooters = useMemo(
-    () => shooters.filter((s) => s.row.status === "active"),
+    () => shooters.filter((s) => s.row.invite_status === "accepted"),
     [shooters]
   );
   const pendingShooters = useMemo(
-    () => shooters.filter((s) => s.row.status === "pending"),
+    () => shooters.filter((s) => s.row.invite_status === "pending"),
     [shooters]
   );
 
@@ -468,21 +469,38 @@ export default function MesTireursPage() {
     return Array.from(map.entries());
   }, [shooters]);
 
-  async function onDeleteInvitation(id: string, name: string) {
-    if (!window.confirm(`Supprimer l'invitation pour ${name} ?`)) return;
+  /**
+   * Annule l'invitation : retire le code, sans supprimer la fiche ni ses
+   * séances (décision de Hamid du 30/11). La fiche reste « en attente ».
+   */
+  async function onCancelInvitation(id: string, name: string) {
+    if (
+      !window.confirm(
+        `Annuler l'invitation pour ${name} ? Le code ne sera plus utilisable. La fiche et ses séances sont conservées.`
+      )
+    )
+      return;
     try {
       const sb = getSupabase();
-      const { error } = await sb
+      const { data, error } = await sb
         .from("instructor_shooters")
-        .delete()
-        .eq("id", id);
-      if (error) {
-        console.error("Suppression invitation échouée:", error);
+        .update({ invite_code: null })
+        .eq("id", id)
+        .is("shooter_id", null)
+        .select("id");
+      if (error || !data || data.length === 0) {
+        console.error("Annulation invitation échouée:", error);
+        window.alert("L'invitation n'a pas pu être annulée. Réessaie plus tard.");
         return;
       }
-      setShooters((prev) => prev.filter((s) => s.row.id !== id));
+      setShooters((prev) =>
+        prev.map((s) =>
+          s.row.id === id ? { ...s, row: { ...s.row, invite_code: null } } : s
+        )
+      );
     } catch (e) {
-      console.error("Suppression invitation échouée:", e);
+      console.error("Annulation invitation échouée:", e);
+      window.alert("L'invitation n'a pas pu être annulée. Réessaie plus tard.");
     }
   }
 
@@ -600,7 +618,7 @@ export default function MesTireursPage() {
           />
           <InvitationsPanel
             shooters={pendingShooters}
-            onDelete={onDeleteInvitation}
+            onCancel={onCancelInvitation}
           />
           <GroupsPanel groups={groups} />
           <ActivityFeedPanel events={liveFeed} />
@@ -1893,10 +1911,10 @@ function LeaderboardPanel({
 
 function InvitationsPanel({
   shooters,
-  onDelete,
+  onCancel,
 }: {
   shooters: DerivedShooter[];
-  onDelete: (id: string, name: string) => void;
+  onCancel: (id: string, name: string) => void;
 }) {
   return (
     <section className={styles.panel}>
@@ -1958,14 +1976,29 @@ function InvitationsPanel({
                     {fmtDot(s.row.linked_at ?? null, true)}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  aria-label="Supprimer l'invitation"
-                  className={styles["btn-mini"]}
-                  onClick={() => onDelete(s.row.id, s.row.name)}
-                >
-                  ✕
-                </button>
+                {s.row.invite_code ? (
+                  <button
+                    type="button"
+                    aria-label="Annuler l'invitation"
+                    title="Annuler l'invitation"
+                    className={styles["btn-mini"]}
+                    onClick={() => onCancel(s.row.id, s.row.name)}
+                  >
+                    ✕
+                  </button>
+                ) : (
+                  <span
+                    style={{
+                      fontFamily: "var(--mono)",
+                      fontSize: 9,
+                      letterSpacing: "0.14em",
+                      textTransform: "uppercase",
+                      color: "var(--dim-2)",
+                    }}
+                  >
+                    Sans code
+                  </span>
+                )}
               </div>
             ))}
           </div>

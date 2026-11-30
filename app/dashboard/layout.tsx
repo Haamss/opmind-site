@@ -6,6 +6,7 @@ import { getSupabase } from "../../lib/supabase";
 import DashboardSidebar from "./_components/Sidebar";
 import { UpgradeCta } from "../../components/dashboard/planError";
 import { fmtDot } from "../../components/dashboard/format";
+import shell from "./_components/shell.module.css";
 
 type LayoutProfile = {
   first_name?: string | null;
@@ -44,6 +45,18 @@ export default function DashboardLayout({
     shooters: number;
   }>({ stages: 0, sessions: 0, shooters: 0 });
   const [plan, setPlan] = useState<LayoutPlan | null>(null);
+  // Menu replié sous 900 px : ouvert par le bouton « Menu », refermé par un
+  // lien, le fond ou Échap. Sans effet sur ordinateur.
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -153,8 +166,39 @@ export default function DashboardLayout({
         stagesCount={counts.stages}
         sessionsCount={counts.sessions}
         shootersCount={counts.shooters}
+        open={menuOpen}
+        onNavigate={() => setMenuOpen(false)}
       />
-      <div style={{ marginLeft: 220, minHeight: "100vh" }}>
+      <button
+        type="button"
+        aria-label="Fermer le menu"
+        tabIndex={-1}
+        className={`${shell.backdrop} ${menuOpen ? shell.open : ""}`}
+        onClick={() => setMenuOpen(false)}
+      />
+      <div className={shell.content}>
+        <div className={shell.topbar}>
+          <span
+            style={{
+              fontFamily: "'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif",
+              fontSize: 22,
+              fontWeight: 800,
+              letterSpacing: "-0.5px",
+              color: "#ebe5d2",
+            }}
+          >
+            OpMind<span style={{ color: "#7A0000" }}>.</span>
+          </span>
+          <button
+            type="button"
+            className={shell["menu-btn"]}
+            aria-expanded={menuOpen}
+            aria-controls="dashboard-menu"
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? "Fermer" : "Menu"}
+          </button>
+        </div>
         <PlanBanner plan={plan} />
         {children}
       </div>

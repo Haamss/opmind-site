@@ -210,7 +210,7 @@ export async function fetchAssignments(
   const { data, error } = await getSupabase()
     .from("instructor_assignments")
     .select(
-      "id,instructor_shooter_id,type,module_kind,title,description,deadline,status,completed_at,module_session_id,created_at,content"
+      "id,instructor_shooter_id,type,module_kind,title,description,deadline,status,completed_at,module_session_id,created_at,content,feedback_keep,feedback_work,feedback_next,feedback_at"
     )
     .in("instructor_shooter_id", shooterIds)
     .order("created_at", { ascending: false });

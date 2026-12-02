@@ -142,7 +142,7 @@ export default function LoginPage() {
           <h2 className={styles.formTitle}>Connexion</h2>
           <p className={styles.formDesc}>Espace tireur professionnel</p>
 
-          <form onSubmit={onSubmit} autoComplete="on" noValidate>
+          <form method="post" action="" onSubmit={onSubmit} autoComplete="on" noValidate>
             <div className={styles.field}>
               <label htmlFor="email">Email</label>
               <div className={styles.inputShell}>

@@ -16,6 +16,12 @@ import type { ReactNode } from "react";
  */
 
 /**
+ * Signal envoyé sur `window` quand le nombre de fiches tireur change : le
+ * layout relit alors le palier (« x / 15 tireurs ») et le compteur du menu.
+ */
+export const ROSTER_CHANGED_EVENT = "opmind:roster-changed";
+
+/**
  * Code d'erreur PostgreSQL porté par un rejet Supabase.
  *
  * PostgrestError étend bien Error (postgrest-js) et porte `code`/`hint`, mais

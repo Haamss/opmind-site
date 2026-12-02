@@ -21,6 +21,7 @@ import { basiquePrecision } from "../../../components/dashboard/scoring";
 import { EmptyState } from "../../../components/dashboard/ui";
 import {
   PlanBlockedNotice,
+  ROSTER_CHANGED_EVENT,
   supabaseErrorCode,
 } from "../../../components/dashboard/planError";
 import styles from "../../../components/dashboard/dashboard.module.css";
@@ -331,6 +332,7 @@ export default function MesTireursPage() {
     const roster = await fetchRoster(userId);
     setPlan(roster.plan);
     setShooters(roster.shooters);
+    window.dispatchEvent(new Event(ROSTER_CHANGED_EVENT));
   }, [userId]);
 
   const counts = useMemo(() => {

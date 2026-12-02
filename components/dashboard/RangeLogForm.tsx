@@ -11,6 +11,7 @@ import {
   REGIME_OPTIONS,
   SESSION_TYPE_LABELS,
   SESSION_TYPE_OPTIONS,
+  SESSION_TYPES_BY_REGIME,
   type RangeLogDraft,
   type Regime,
 } from "./rangeLog";
@@ -44,6 +45,21 @@ export function RangeLogForm({ shooter, onClose, onCreated }: Props) {
   const options: Regime[] = declared ?? REGIME_OPTIONS;
   const [regime, setRegime] = useState<Regime>(() => REGIME_OPTIONS[0]);
   const [sessionType, setSessionType] = useState<string>("tir_controle");
+  // Types de séance : seulement ceux admis par le régime choisi.
+  const sessionTypeOptions = SESSION_TYPE_OPTIONS.filter((t) =>
+    SESSION_TYPES_BY_REGIME[regime].includes(t)
+  );
+
+  // Changement de régime : un type devenu interdit retombe sur
+  // « Entraînement », admis dans les trois régimes (comme l'app).
+  function selectRegime(r: Regime) {
+    setRegime(r);
+    setSessionType((t) =>
+      t === "" || SESSION_TYPES_BY_REGIME[r].some((a) => a === t)
+        ? t
+        : "entrainement"
+    );
+  }
   const [location, setLocation] = useState("");
   const [duration, setDuration] = useState("");
   const [rounds, setRounds] = useState("0");
@@ -62,7 +78,7 @@ export function RangeLogForm({ shooter, onClose, onCreated }: Props) {
       if (cancelled) return;
       setDeclared(list);
       // Valeur initiale = premier régime réellement proposé.
-      setRegime((list ?? REGIME_OPTIONS)[0]);
+      selectRegime((list ?? REGIME_OPTIONS)[0]);
       setRegimesLoaded(true);
     })();
     return () => {
@@ -167,7 +183,7 @@ export function RangeLogForm({ shooter, onClose, onCreated }: Props) {
               ) : (
                 <select
                   value={regime}
-                  onChange={(e) => setRegime(e.target.value as Regime)}
+                  onChange={(e) => selectRegime(e.target.value as Regime)}
                   className={inputCls}
                 >
                   {options.map((r) => (
@@ -193,7 +209,7 @@ export function RangeLogForm({ shooter, onClose, onCreated }: Props) {
                 className={inputCls}
               >
                 <option value="">—</option>
-                {SESSION_TYPE_OPTIONS.map((t) => (
+                {sessionTypeOptions.map((t) => (
                   <option key={t} value={t}>
                     {SESSION_TYPE_LABELS[t]}
                   </option>

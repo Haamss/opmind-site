@@ -1,0 +1,61 @@
+# Vérifications automatiques à chaque pull request (ajouté le 03/12/2026).
+# - Code : vérification TypeScript, et lint sur les fichiers modifiés par la pull request.
+# - Sécurité : Semgrep, seulement sur ce que la pull request ajoute (les anciens points ne bloquent pas).
+# - Dépendances : audit npm, pour information (ne bloque pas).
+name: Verifications
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    name: Code (TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Types des routes Next.js
+        run: npx next typegen
+      - name: Verification TypeScript
+        run: npx tsc --noEmit
+      - name: Lint des fichiers modifies
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          FILES=$(git diff --name-only --diff-filter=ACM "origin/$BASE_REF" HEAD | grep -E '\.(ts|tsx|js|jsx)$' || true)
+          if [ -n "$FILES" ]; then npx eslint $FILES; else echo "Aucun fichier de code modifie."; fi
+      - name: Audit des dependances (information)
+        run: npm audit --omit=dev || true
+
+  securite:
+    name: Securite (Semgrep)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Semgrep sur les nouveautes de la pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          semgrep scan --config p/default --config p/secrets --config p/typescript \
+            --baseline-commit "origin/$BASE_REF" --error --metrics off
+      - name: Semgrep complet (information)
+        if: github.event_name == 'push'
+        run: semgrep scan --config p/default --config p/secrets --config p/typescript --metrics off || true

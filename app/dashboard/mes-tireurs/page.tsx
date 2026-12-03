@@ -25,6 +25,7 @@ import {
   supabaseErrorCode,
 } from "../../../components/dashboard/planError";
 import styles from "../../../components/dashboard/dashboard.module.css";
+import layout from "./mes-tireurs.module.css";
 import type {
   Shooter,
   UnifiedSession,
@@ -519,7 +520,7 @@ export default function MesTireursPage() {
       {/* Top header */}
       <TopHeader search={search} onSearch={setSearch} />
 
-      <main style={{ padding: "32px 40px 80px", display: "grid", gridTemplateColumns: "minmax(0,1fr) 320px", gap: 32 }}>
+      <main className={layout.main}>
         <div style={{ minWidth: 0 }}>
           {/* Title section */}
           <TitleSection
@@ -551,14 +552,7 @@ export default function MesTireursPage() {
           ) : filtered.length === 0 ? (
             <EmptyState>Aucun tireur correspondant.</EmptyState>
           ) : view === "grid" ? (
-            <div
-              style={{
-                marginTop: 20,
-                display: "grid",
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                gap: 16,
-              }}
-            >
+            <div className={layout.cards}>
               {filtered.map((s) => (
                 <ShooterCard
                   key={s.row.id}
@@ -648,21 +642,7 @@ function TopHeader({
   onSearch: (v: string) => void;
 }) {
   return (
-    <header
-      style={{
-        position: "sticky",
-        top: 0,
-        height: 56,
-        background: "var(--bg)",
-        borderBottom: "1px solid var(--line)",
-        display: "grid",
-        gridTemplateColumns: "1fr 360px",
-        alignItems: "center",
-        gap: 16,
-        padding: "0 24px",
-        zIndex: 30,
-      }}
-    >
+    <header className={layout.top}>
       <div
         style={{
           fontFamily: "var(--mono)",

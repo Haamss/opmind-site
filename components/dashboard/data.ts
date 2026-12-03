@@ -67,11 +67,18 @@ export async function resolveShooterNames(
 }
 
 export async function fetchShooters(): Promise<Shooter[]> {
-  const { data, error } = await getSupabase()
+  const sb = getSupabase();
+  // La RLS rend aussi les fiches où l'on est soi-même le tireur (instructeur
+  // rattaché à un autre instructeur) : on ne garde que ses propres tireurs.
+  const { data: auth } = await sb.auth.getSession();
+  const uid = auth.session?.user.id;
+  if (!uid) return [];
+  const { data, error } = await sb
     .from("instructor_shooters")
     .select(
       "id,instructor_id,shooter_id,name,unit,grade,specialite,instructor_notes,status,linked_at,invite_code,invite_status"
     )
+    .eq("instructor_id", uid)
     .order("linked_at", { ascending: false });
   if (error) throw error;
   return resolveShooterNames((data ?? []) as Shooter[]);

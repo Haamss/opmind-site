@@ -25,6 +25,7 @@ import {
 } from "@/components/dashboard/rangeLog";
 import styles from "@/components/dashboard/dashboard.module.css";
 import { NewAssignmentModal } from "@/components/dashboard/NewAssignmentModal";
+import { AssignmentFeedbackModal } from "@/components/dashboard/AssignmentFeedbackModal";
 import {
   fmtDM,
   fmtDot,
@@ -103,6 +104,7 @@ function ShooterDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [feedbackTarget, setFeedbackTarget] = useState<Assignment | null>(null);
   // Horloge figée au mount (initializer pur côté React → pas de lint purity).
   const [now] = useState(() => Date.now());
   const [linkedSession, setLinkedSession] = useState<ModuleSessionRow | null>(
@@ -1046,6 +1048,7 @@ function ShooterDetail() {
                     {a.description && (
                       <span className={styles.s}>{a.description}</span>
                     )}
+                    <AssignmentFeedback assignment={a} />
                   </span>
                   <span className={`${styles.ty} ${styles["col-hide"]}`}>
                     {a.type}
@@ -1110,6 +1113,16 @@ function ShooterDetail() {
                         Séance ▸
                       </button>
                     )}
+                    {a.status === "completed" && (
+                      <button
+                        type="button"
+                        onClick={() => setFeedbackTarget(a)}
+                        className={styles["btn-mini"]}
+                        aria-label={`Retour au tireur — ${a.title}`}
+                      >
+                        {hasFeedback(a) ? "Modifier" : "Retour"}
+                      </button>
+                    )}
                   </span>
                 </div>
               ))}
@@ -1121,6 +1134,14 @@ function ShooterDetail() {
               shooterId={shooter.id}
               onClose={() => setModalOpen(false)}
               onCreated={() => load()}
+            />
+          )}
+
+          {feedbackTarget && (
+            <AssignmentFeedbackModal
+              assignment={feedbackTarget}
+              onClose={() => setFeedbackTarget(null)}
+              onSaved={() => load()}
             />
           )}
 
@@ -1137,6 +1158,34 @@ function ShooterDetail() {
         </>
       )}
     </div>
+  );
+}
+
+/* ──────────────  Retour après une séance assignée  ────────────── */
+
+function hasFeedback(a: Assignment): boolean {
+  return !!(a.feedback_keep || a.feedback_work || a.feedback_next);
+}
+
+/** Retour visible par le tireur, affiché sous le titre de l'assignation. */
+function AssignmentFeedback({ assignment: a }: { assignment: Assignment }) {
+  if (!hasFeedback(a)) return null;
+  const rows = [
+    { label: "À maintenir", value: a.feedback_keep },
+    { label: "À travailler", value: a.feedback_work },
+    { label: "Prochaine séance", value: a.feedback_next },
+  ].filter((r) => r.value);
+  return (
+    <span className={styles.s}>
+      <span style={{ color: "var(--dim-2)" }}>
+        Retour{a.feedback_at ? ` du ${formatDate(a.feedback_at)}` : ""}
+      </span>
+      {rows.map((r) => (
+        <span key={r.label} style={{ display: "block", marginTop: 2 }}>
+          {r.label} : {r.value}
+        </span>
+      ))}
+    </span>
   );
 }
 

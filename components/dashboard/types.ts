@@ -92,6 +92,13 @@ export interface Assignment {
   module_session_id: string | null;
   created_at: string;
   content: SessionContent | null;
+  /** Retour de l'instructeur après la séance (migration app 20261130183000).
+   *  Lisible par le tireur lié, distinct des notes privées. Écrit par
+   *  l'instructeur seulement ; feedback_at est posé par la base. */
+  feedback_keep: string | null;
+  feedback_work: string | null;
+  feedback_next: string | null;
+  feedback_at: string | null;
 }
 
 export interface ShooterWithStats extends Shooter {

@@ -86,7 +86,7 @@ export default function RegisterPage() {
       const m = signUpError.message;
       setError(
         /already registered|user already|already exists/i.test(m)
-          ? "Si ce compte n'existe pas encore, il est créé ; sinon, connecte-toi."
+          ? "Si ce compte n'existe pas encore, il est créé ; sinon, connectez-vous."
           : m
       );
       setLoading(false);

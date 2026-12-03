@@ -86,7 +86,7 @@ export default function RegisterPage() {
       const m = signUpError.message;
       setError(
         /already registered|user already|already exists/i.test(m)
-          ? "Email déjà utilisé."
+          ? "Si ce compte n'existe pas encore, il est créé ; sinon, connectez-vous."
           : m
       );
       setLoading(false);
@@ -146,7 +146,7 @@ export default function RegisterPage() {
           <h2 className={styles.formTitle}>Inscription</h2>
           <p className={styles.formDesc}>Crée ton espace tireur professionnel</p>
 
-          <form onSubmit={onSubmit} autoComplete="on" noValidate>
+          <form method="post" action="" onSubmit={onSubmit} autoComplete="on" noValidate>
             <div className={`${styles.field} ${styles.grid2}`}>
               <div>
                 <label htmlFor="first_name">Prénom</label>

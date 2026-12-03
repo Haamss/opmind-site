@@ -45,6 +45,13 @@ export const SESSION_TYPE_OPTIONS: SessionType[] = [
   "entrainement",
   "seance_service",
 ];
+/** Types de séance admis selon le régime (décision du 30/11, même table que
+ *  l'app). Club : pas d'IST-C ni de séance de service ; FDO : pas d'IST-C. */
+export const SESSION_TYPES_BY_REGIME: Record<Regime, SessionType[]> = {
+  pia207: ["tir_controle", "ist_c", "entrainement", "seance_service"],
+  fdo: ["tir_controle", "entrainement", "seance_service"],
+  club: ["tir_controle", "entrainement"],
+};
 
 export function regimeLabel(r: string | null | undefined): string {
   if (!r) return "—";

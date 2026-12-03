@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "../../lib/supabase";
 import DashboardSidebar from "./_components/Sidebar";
-import { UpgradeCta } from "../../components/dashboard/planError";
+import {
+  ROSTER_CHANGED_EVENT,
+  UpgradeCta,
+} from "../../components/dashboard/planError";
 import { fmtDot } from "../../components/dashboard/format";
 import shell from "./_components/shell.module.css";
 
@@ -60,6 +63,7 @@ export default function DashboardLayout({
 
   useEffect(() => {
     let cancelled = false;
+    let onRosterChanged: (() => void) | null = null;
     (async () => {
       const sb = getSupabase();
       const { data } = await sb.auth.getSession();
@@ -90,50 +94,60 @@ export default function DashboardLayout({
         if (!cancelled) setProfile({ email: userEmail });
       }
 
-      // Palier : source unique, aucun seuil en dur côté client.
-      try {
-        const { data: ps } = await sb
-          .from("instructor_plan_status")
-          .select(
-            "label,plan,plan_expired,plan_expires_at,max_shooters,shooter_count"
-          )
-          .eq("instructor_id", userId)
-          .maybeSingle();
-        if (!cancelled && ps) setPlan(ps as LayoutPlan);
-      } catch {
-        /* ignore */
-      }
-
-      const safeCount = async (
-        table: string,
-        col: string,
-        value: string
-      ): Promise<number> => {
+      // Palier et compteurs du menu : lus au chargement, puis relus quand
+      // « Mes tireurs » ajoute une fiche (sinon l'ancien chiffre reste affiché).
+      const loadPlanAndCounts = async () => {
+        // Palier : source unique, aucun seuil en dur côté client.
         try {
-          const { count } = await sb
-            .from(table)
-            .select("id", { count: "exact", head: true })
-            .eq(col, value);
-          return count || 0;
+          const { data: ps } = await sb
+            .from("instructor_plan_status")
+            .select(
+              "label,plan,plan_expired,plan_expires_at,max_shooters,shooter_count"
+            )
+            .eq("instructor_id", userId)
+            .maybeSingle();
+          if (!cancelled && ps) setPlan(ps as LayoutPlan);
         } catch {
-          return 0;
+          /* ignore */
         }
-      };
 
-      const [stagesCount, sessionsCount, shootersCount] = await Promise.all([
-        safeCount("stages", "user_id", userId),
-        safeCount("sessions", "user_id", userId),
-        safeCount("instructor_shooters", "instructor_id", userId),
-      ]);
+        const safeCount = async (
+          table: string,
+          col: string,
+          value: string
+        ): Promise<number> => {
+          try {
+            const { count } = await sb
+              .from(table)
+              .select("id", { count: "exact", head: true })
+              .eq(col, value);
+            return count || 0;
+          } catch {
+            return 0;
+          }
+        };
+
+        const [stagesCount, sessionsCount, shootersCount] = await Promise.all([
+          safeCount("stages", "user_id", userId),
+          safeCount("sessions", "user_id", userId),
+          safeCount("instructor_shooters", "instructor_id", userId),
+        ]);
+        if (cancelled) return;
+        setCounts({
+          stages: stagesCount,
+          sessions: sessionsCount,
+          shooters: shootersCount,
+        });
+      };
       if (cancelled) return;
-      setCounts({
-        stages: stagesCount,
-        sessions: sessionsCount,
-        shooters: shootersCount,
-      });
+      onRosterChanged = () => void loadPlanAndCounts();
+      window.addEventListener(ROSTER_CHANGED_EVENT, onRosterChanged);
+      await loadPlanAndCounts();
     })();
     return () => {
       cancelled = true;
+      if (onRosterChanged)
+        window.removeEventListener(ROSTER_CHANGED_EVENT, onRosterChanged);
     };
   }, [router]);
 

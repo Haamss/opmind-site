@@ -15,9 +15,9 @@ import {
 } from "@/components/dashboard/planError";
 import { downloadRangeLogPdf } from "@/lib/rangeLogPdf";
 import {
-  evaluateCompliance,
+  APPRECIATION_NOTICE,
+  REQUIREMENT_LABELS,
   THRESHOLDS,
-  type ComplianceVerdict,
 } from "@/lib/complianceThresholds";
 import type { Shooter } from "@/components/dashboard/types";
 import {
@@ -46,11 +46,8 @@ const STATUS_COLOR: Record<ValidationStatus, string> = {
   validated: "#5ad99b",
   rejected: "#E84040",
 };
-const VERDICT_COLOR: Record<ComplianceVerdict, string> = {
-  conforme: "#5ad99b",
-  non_conforme: "#E84040",
-  na: "#888888",
-};
+// Couleur neutre du cadran : jamais de vert/rouge, qui vaudrait un verdict.
+const DIAL_COLOR = "#AAAAAA";
 
 /** Minutes → « Xh » si pile, sinon « XhYY » (ex: 30 → « 0h30 », 90 → « 1h30 »).
  *  Exact, jamais arrondi à l'heure. */
@@ -362,7 +359,8 @@ function ComplianceDials({
   const regimes = declaredRegimes ?? (Object.keys(REGIME_LABELS) as Regime[]);
   // Séances 'tir_controle' validées sur 12 mois glissants (seuil club) : la vue
   // agrégée ne distingue pas le type, on le dérive des entrées chargées (D3).
-  const cutoff = Date.now() - 365 * 86400000;
+  // Horloge lue une fois au montage (règle react-hooks/purity).
+  const [cutoff] = useState(() => Date.now() - 365 * 86400000);
   const tirControleByRegime = new Map<Regime, number>();
   for (const e of entries) {
     if (
@@ -384,13 +382,7 @@ function ComplianceDials({
         const minutes = c?.validated_minutes_12m ?? 0;
         const rounds = c?.validated_rounds_12m ?? 0;
         const tirControle = tirControleByRegime.get(r) ?? 0;
-        const result = evaluateCompliance({
-          regime: r,
-          sessions12m: sessions,
-          minutes12m: minutes,
-          rounds12m: rounds,
-          tirControle12m: tirControle,
-        });
+        const result = { requirement: REQUIREMENT_LABELS[r] };
         // Cadran : séances comptées / seuil (source unique THRESHOLDS).
         // PIA-207 n'a pas de seuil : anneau pointillé, compteur brut.
         const dial =
@@ -418,7 +410,7 @@ function ComplianceDials({
           dial.target == null
             ? 0
             : Math.min(100, Math.round((dial.done / dial.target) * 100));
-        const color = VERDICT_COLOR[result.verdict];
+        const color = DIAL_COLOR;
         return (
           <div key={r} className={carnet.dial}>
             <div className={carnet["dial-head"]}>
@@ -443,8 +435,8 @@ function ComplianceDials({
                 </span>
               </div>
               <div style={{ minWidth: 0 }}>
-                <div className={carnet["dial-verdict"]} style={{ color }}>
-                  {result.label}
+                <div className={carnet["dial-verdict"]} style={{ color: "var(--dim)" }}>
+                  {APPRECIATION_NOTICE}
                 </div>
                 <div className={carnet["dial-main"]}>{dial.main}</div>
                 <div className={carnet["dial-sub"]}>{dial.sub}</div>

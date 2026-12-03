@@ -6,28 +6,13 @@
 //  - Club  : ≥ 3 séances 'tir_controle' validées sur 12 mois (la vue agrégée ne
 //            distinguant pas le type, tirControle12m est calculé côté page depuis
 //            les entrées — cf. carnet/page.tsx).
-//  - PIA-207 : pas de seuil en V1 → verdict N/A, compteurs bruts affichés.
+//  - PIA-207 : pas de seuil en V1 → compteurs bruts affichés.
 
 import type { Regime } from "@/components/dashboard/rangeLog";
 
-export type ComplianceVerdict = "conforme" | "non_conforme" | "na";
-
-export interface ComplianceInput {
-  regime: Regime;
-  sessions12m: number;
-  minutes12m: number;
-  rounds12m: number;
-  /** Séances 'tir_controle' validées sur 12 mois (seuil club). */
-  tirControle12m: number;
-}
-
-export interface ComplianceResult {
-  verdict: ComplianceVerdict;
-  /** Libellé FR du verdict. */
-  label: string;
-  /** Texte FR du seuil applicable. */
-  requirement: string;
-}
+// OpMind ne rend jamais de verdict réglementaire (décision de Hamid du 03/12) :
+// l'appréciation revient à l'instructeur et à l'autorité compétente. Ce fichier
+// ne fournit que les repères chiffrés et leur libellé, jamais « conforme ».
 
 export const THRESHOLDS = {
   fdo: { minSessions: 3, minMinutes: 720 },
@@ -35,45 +20,12 @@ export const THRESHOLDS = {
   pia207: null,
 } as const;
 
-const VERDICT_LABELS: Record<ComplianceVerdict, string> = {
-  conforme: "Conforme",
-  non_conforme: "Non conforme",
-  na: "Non évalué",
-};
-
 /** Libellés FR des seuils par régime — SOURCE UNIQUE (UI + exports PDF). */
 export const REQUIREMENT_LABELS: Record<Regime, string> = {
   fdo: "≥ 3 séances et ≥ 12 h / 12 mois",
   club: "≥ 3 tirs contrôlés / 12 mois",
-  pia207: "Compteurs indicatifs, sans seuil évalué",
+  pia207: "Compteurs indicatifs, sans seuil",
 };
 
-export function evaluateCompliance(input: ComplianceInput): ComplianceResult {
-  switch (input.regime) {
-    case "fdo": {
-      const ok =
-        input.sessions12m >= THRESHOLDS.fdo.minSessions &&
-        input.minutes12m >= THRESHOLDS.fdo.minMinutes;
-      return {
-        verdict: ok ? "conforme" : "non_conforme",
-        label: VERDICT_LABELS[ok ? "conforme" : "non_conforme"],
-        requirement: REQUIREMENT_LABELS.fdo,
-      };
-    }
-    case "club": {
-      const ok = input.tirControle12m >= THRESHOLDS.club.minTirControle;
-      return {
-        verdict: ok ? "conforme" : "non_conforme",
-        label: VERDICT_LABELS[ok ? "conforme" : "non_conforme"],
-        requirement: REQUIREMENT_LABELS.club,
-      };
-    }
-    case "pia207":
-    default:
-      return {
-        verdict: "na",
-        label: VERDICT_LABELS.na,
-        requirement: REQUIREMENT_LABELS.pia207,
-      };
-  }
-}
+/** Mention affichée sous chaque cadran, à la place d'un verdict. */
+export const APPRECIATION_NOTICE = "Repère indicatif · appréciation de l'instructeur";
